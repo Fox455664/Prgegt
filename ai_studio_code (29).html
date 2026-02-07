@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رفع صورة آمن (عبر API)</title>
+    <style>
+        body { font-family: Tahoma, sans-serif; padding: 20px; text-align: center; background-color: #f9f9f9; }
+        .container { max-width: 500px; margin: 0 auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        .preview { max-width: 100%; height: auto; margin-top: 15px; display: none; border-radius: 5px; }
+        #status { font-weight: bold; margin-top: 15px; font-size: 16px; }
+        .error { color: #d9534f; }
+        .success { color: #5cb85c; }
+        .loading { color: #f0ad4e; }
+        button { padding: 12px 25px; cursor: pointer; background-color: #0275d8; color: white; border: none; border-radius: 5px; font-size: 16px; margin-top: 10px; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        input[type=file] { margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>رفع صورة للمنتج / الوظيفة</h2>
+    <p>سيتم فحص الصورة تلقائياً قبل الرفع.</p>
+    
+    <!-- حقل اختيار الصورة -->
+    <input type="file" id="fileInput" accept="image/*">
+    <br>
+    
+    <!-- مكان عرض الصورة -->
+    <img id="imgPreview" class="preview" />
+    
+    <!-- رسالة الحالة -->
+    <p id="status"></p>
+
+    <!-- زر الرفع النهائي -->
+    <button id="uploadBtn" style="display:none;" onclick="uploadToServer()">تأكيد ورفع الصورة</button>
+</div>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const imgPreview = document.getElementById('imgPreview');
+    const statusText = document.getElementById('status');
+    const uploadBtn = document.getElementById('uploadBtn');
+
+    // رابط الـ API الخاص بك
+    const API_URL = "https://trst33.vercel.app/";
+
+    // عند اختيار صورة
+    fileInput.addEventListener('change', function(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        // 1. عرض الصورة للمعاينة
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            imgPreview.src = e.target.result;
+            imgPreview.style.display = 'inline-block';
+            
+            // 2. استدعاء دالة الفحص عبر API
+            checkImageWithAPI(file);
+        }
+        reader.readAsDataURL(file);
+    });
+
+    async function checkImageWithAPI(file) {
+        // تحديث الواجهة
+        statusText.innerText = "⏳ جاري الاتصال بالسيرفر لفحص الصورة...";
+        statusText.className = "loading";
+        uploadBtn.style.display = 'none'; // إخفاء الزر
+
+        try {
+            // تجهيز البيانات للإرسال
+            const formData = new FormData();
+            formData.append("image", file); // تأكد أن الـ API يستقبل الحقل باسم 'image'
+
+            // إرسال الطلب
+            const response = await fetch(API_URL, {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                throw new Error("فشل الاتصال بالخادم");
+            }
+
+            // قراءة النتيجة
+            const predictions = await response.json();
+            
+            // منطق الرفض والقبول
+            const isUnsafe = predictions.some(prediction => {
+                return (prediction.className === 'Porn' || prediction.className === 'Hentai') && prediction.probability > 0.60;
+            });
+
+            if (isUnsafe) {
+                statusText.innerText = "❌ عذراً، الصورة تحتوي على محتوى غير لائق وتم رفضها.";
+                statusText.className = "error";
+                fileInput.value = ""; // حذف الصورة من الحقل
+            } else {
+                statusText.innerText = "✅ الصورة سليمة، يمكنك الرفع.";
+                statusText.className = "success";
+                uploadBtn.style.display = 'inline-block'; // إظهار زر الرفع
+            }
+
+            console.log("API Response:", predictions);
+
+        } catch (error) {
+            console.error(error);
+            statusText.innerText = "⚠️ حدث خطأ أثناء الفحص، تأكد من الإنترنت.";
+            statusText.className = "error";
+        }
+    }
+
+    // دالة الرفع النهائي (تضع هنا الكود الخاص بموقعك)
+    function uploadToServer() {
+        alert('الصورة سليمة! سيتم الآن رفعها لقاعدة بيانات موقعك.');
+        // هنا تضع كود الـ Ajax أو الـ Form Submit الخاص بالباك اند تبعك
+    }
+</script>
+
+</body>
+</html>
